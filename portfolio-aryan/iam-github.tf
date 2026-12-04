@@ -1,6 +1,6 @@
 // Variables you need to set
 locals {
-  github_repos       = ["AryanThakur01/personal-portfolio", "AryanThakur01/notification-engine"]
+  github_repos       = ["AryanThakur01/personal-portfolio", "AryanThakur01/notification-engine", "AryanThakur01/ask-aryan"]
   github_thumbprint = "6938fd4d98bab03faadb97b34396831e3780aea1" // GitHub's OIDC thumbprint (rotate if GitHub changes it)
 }
 
@@ -56,9 +56,12 @@ data "aws_iam_policy_document" "deploy_permissions" {
   }
 
   statement {
-    sid       = "UpdateLambdaFunctionCode"
-    actions   = ["lambda:UpdateFunctionCode"]
-    resources = ["arn:aws:lambda:ap-south-1:980989823308:function:notification-engine-api"] // notification engine lambda function ARN
+    sid     = "UpdateLambdaFunctionCode"
+    actions = ["lambda:UpdateFunctionCode"]
+    resources = [
+      "arn:aws:lambda:ap-south-1:980989823308:function:notification-engine-api", // notification engine lambda function ARN
+      "arn:aws:lambda:ap-south-1:980989823308:function:ask-aryan-api",           // ask aryan lambda function ARN
+    ]
   }
 }
 
