@@ -1,0 +1,6 @@
+environments/scripts/.env*
+environments/terraform/*.tfvars
+.terraform/
+*.tfstate
+*.tfstate.*
+functions/zips/*
