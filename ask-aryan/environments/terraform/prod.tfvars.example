@@ -1,0 +1,6 @@
+# Copy to prod.tfvars (gitignored) and fill in the two secrets.
+project_name = "ask-aryan"
+
+# Supabase → Connect → Transaction pooler (port 6543), with ?sslmode=require
+database_url   = "postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=require"
+gemini_api_key = ""
