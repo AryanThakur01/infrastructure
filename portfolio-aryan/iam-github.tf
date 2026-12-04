@@ -1,6 +1,8 @@
 // Variables you need to set
 locals {
-  github_repos       = ["AryanThakur01/personal-portfolio", "AryanThakur01/notification-engine", "AryanThakur01/ask-aryan"]
+  // Each entry must match the repo's OIDC `sub` prefix. Repos with GitHub's immutable subject enabled
+  // send `owner@ownerId/repo@repoId` (see: gh api repos/<owner>/<repo>/actions/oidc/customization/sub).
+  github_repos       = ["AryanThakur01/personal-portfolio", "AryanThakur01/notification-engine", "AryanThakur01@111557023/ask-aryan@1482588384"]
   github_thumbprint = "6938fd4d98bab03faadb97b34396831e3780aea1" // GitHub's OIDC thumbprint (rotate if GitHub changes it)
 }
 
