@@ -1,0 +1,38 @@
+# Managed by Ansible (roles/caddy). Edits on the server are overwritten on the next run.
+{
+	servers {
+		# HTTP/3 needs UDP 443, which the firewalls don't open.
+		protocols h1 h2
+	}
+}
+
+# The web app: the latest release's static files.
+{{ web_hostname }} {
+	root * {{ app_root }}/current/web
+
+	# CSP, HSTS, no-referrer and the rest, generated from the web app's security-headers.ts.
+	import {{ caddy_headers_file }}
+	header -Server
+
+	encode zstd gzip
+
+	# File names under /assets carry a content hash, so they never change; everything else is rechecked.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@pages not path /assets/*
+	header @pages Cache-Control "no-cache"
+
+	# Routes like /chats/<id> are the React app's; send them to index.html.
+	try_files {path} /index.html
+	file_server
+}
+
+# The relay: HTTP API and WebSockets, to the loopback-only Node process.
+{{ relay_hostname }} {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:{{ relay_port }}
+}

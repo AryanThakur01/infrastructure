@@ -1,0 +1,43 @@
+# Managed by Ansible (roles/relay).
+[Unit]
+Description=Whisper Room relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ app_user }}
+Group={{ app_user }}
+WorkingDirectory={{ app_root }}/current/relay
+EnvironmentFile={{ relay_env_file }}
+ExecStart=/usr/bin/node dist/index.js
+Restart=on-failure
+RestartSec=2
+# The relay closes its sockets and database on SIGTERM; give it time before a hard stop.
+TimeoutStopSec=15
+
+# A 1 GB server: keep room for Caddy and the system.
+MemoryMax=600M
+
+# Locked down: even a compromised relay can barely touch the system.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

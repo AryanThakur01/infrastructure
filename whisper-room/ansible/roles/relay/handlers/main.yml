@@ -1,0 +1,6 @@
+# Before the first deploy there is no release to run, so there is nothing to restart yet.
+- name: Restart the relay
+  ansible.builtin.shell: |
+    if [ -e {{ app_root }}/current/relay/dist/index.js ]; then
+      systemctl restart whisper-relay
+    fi

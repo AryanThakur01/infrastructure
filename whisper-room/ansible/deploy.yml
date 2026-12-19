@@ -1,0 +1,102 @@
+# Ships one release. Run by the whisper-room repo's deploy workflow on every push to prod:
+#   -e release_id=<run>-<sha> -e artifacts_dir=<folder with relay.tar.gz, web.tar.gz, headers.caddy>
+- name: Deploy a Whisper Room release
+  hosts: relay
+  become: true
+  vars:
+    release_dir: "{{ app_root }}/releases/{{ release_id }}"
+
+  tasks:
+    - name: Check what to deploy was given
+      ansible.builtin.assert:
+        that:
+          - release_id is defined
+          - artifacts_dir is defined
+        quiet: true
+
+    - name: Create the release's folders
+      ansible.builtin.file:
+        path: "{{ release_dir }}/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop: [relay, web]
+
+    # Root-owned and read-only to the relay: it runs this code, it can't change it.
+    - name: Unpack the relay (built code, migrations, production dependencies)
+      ansible.builtin.unarchive:
+        src: "{{ artifacts_dir }}/relay.tar.gz"
+        dest: "{{ release_dir }}/relay"
+        owner: root
+        group: root
+
+    - name: Unpack the web app
+      ansible.builtin.unarchive:
+        src: "{{ artifacts_dir }}/web.tar.gz"
+        dest: "{{ release_dir }}/web"
+        owner: root
+        group: root
+
+    # Before the switch, so the new code never meets an old schema. Already-applied ones are skipped.
+    - name: Apply new database migrations
+      ansible.builtin.command: node --env-file={{ relay_env_file }} dist/migrate.js
+      args:
+        chdir: "{{ release_dir }}/relay"
+      become_user: "{{ app_user }}"
+      register: migrate
+      changed_when: false
+
+    - name: Install the web app's security headers
+      ansible.builtin.copy:
+        src: "{{ artifacts_dir }}/headers.caddy"
+        dest: "{{ caddy_headers_file }}"
+        mode: "0644"
+      register: headers
+
+    - name: Switch to the new release
+      ansible.builtin.file:
+        src: "{{ release_dir }}"
+        dest: "{{ app_root }}/current"
+        state: link
+        force: true
+
+    - name: Restart the relay on the new release
+      ansible.builtin.systemd:
+        name: whisper-relay
+        state: restarted
+
+    - name: Reload Caddy with the new headers
+      ansible.builtin.systemd:
+        name: caddy
+        state: reloaded
+      when: headers.changed
+
+    - name: Wait for the relay and its database to answer
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ relay_port }}/healthz"
+      register: health
+      until: health.status == 200
+      retries: 15
+      delay: 2
+
+    - name: Check both sites from outside, over HTTPS
+      ansible.builtin.uri:
+        url: "{{ item }}"
+      loop:
+        - "https://{{ web_hostname }}/"
+        - "https://{{ relay_hostname }}/healthz"
+      delegate_to: localhost
+      become: false
+      register: public
+      until: public.status == 200
+      retries: 10
+      delay: 3
+
+    # Older releases stay for a quick rollback; the live one is never removed.
+    - name: Remove all but the newest releases
+      ansible.builtin.shell: |
+        live=$(readlink -f {{ app_root }}/current)
+        ls -1dt {{ app_root }}/releases/*/ | sed 's:/$::' | grep -vx "$live" \
+          | tail -n +{{ releases_to_keep }} | xargs -r rm -rf
+      changed_when: false

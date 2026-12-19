@@ -1,0 +1,22 @@
+# Settings shared by every playbook. Hostnames must match the Terraform variables of the same names.
+web_hostname: whisper.aryanthakur.dev
+relay_hostname: relay.whisper.aryanthakur.dev
+
+# The relay listens here, on the loopback only; Caddy is the one public entry point.
+relay_port: 8080
+
+# The unprivileged account the relay runs as.
+app_user: whisper
+
+# releases/<id>/{relay,web} per deploy; current -> the live one.
+app_root: /opt/whisper-room
+releases_to_keep: 3
+
+relay_env_file: /etc/whisper-room/relay.env
+caddy_headers_file: /etc/caddy/whisper-headers.caddy
+
+node_major: 22
+swap_size_mb: 1024
+
+# Unattended upgrades reboot (only when an update needs it) at 03:00 IST.
+reboot_time_utc: "21:30"

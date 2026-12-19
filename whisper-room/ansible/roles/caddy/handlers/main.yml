@@ -1,0 +1,5 @@
+# A reload keeps the old config running if the new one is bad, and never drops open WebSockets.
+- name: Reload Caddy
+  ansible.builtin.systemd:
+    name: caddy
+    state: reloaded

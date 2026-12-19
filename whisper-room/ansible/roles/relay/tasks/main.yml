@@ -1,0 +1,33 @@
+# The relay as a system service. Its code arrives with each deploy (deploy.yml); this role owns
+# its settings and how it runs.
+
+- name: Check the database address was given
+  ansible.builtin.assert:
+    that:
+      - database_url is defined
+      - "'<password>' not in database_url"
+    fail_msg: Set database_url in ansible/vars/<env>.yml (copy prod.yml.example).
+    quiet: true
+
+- name: Write the relay's settings (readable by root and the relay only)
+  ansible.builtin.template:
+    src: relay.env.j2
+    dest: "{{ relay_env_file }}"
+    owner: root
+    group: "{{ app_user }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart the relay
+
+- name: Install the relay's service
+  ansible.builtin.template:
+    src: whisper-relay.service.j2
+    dest: /etc/systemd/system/whisper-relay.service
+    mode: "0644"
+  notify: Restart the relay
+
+- name: Start the relay on every boot
+  ansible.builtin.systemd:
+    name: whisper-relay
+    enabled: true
+    daemon_reload: true

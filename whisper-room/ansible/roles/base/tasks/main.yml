@@ -1,0 +1,115 @@
+# The machine itself: patched, with swap, a bounded log, and an unprivileged account for the relay.
+
+- name: Upgrade every package
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: dist
+
+- name: Install the basics
+  ansible.builtin.apt:
+    name: [unattended-upgrades, ca-certificates, curl, gnupg]
+    state: present
+
+- name: Check whether an update needs a reboot
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: reboot_required
+
+- name: Reboot to finish updates
+  ansible.builtin.reboot:
+  when: reboot_required.stat.exists
+
+# Unattended upgrades: security updates daily; reboot only when one needs it, at night.
+- name: Turn on daily security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+- name: Let security updates reboot at night when they need to
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52whisper-room-reboot
+    mode: "0644"
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "{{ reboot_time_utc }}";
+
+- name: Use UTC, so logs and chat expiry times agree
+  community.general.timezone:
+    name: UTC
+
+# Swap: headroom for Node and Caddy on a 1 GB plan.
+- name: Create the swap file
+  ansible.builtin.command: fallocate -l {{ swap_size_mb }}M /swapfile
+  args:
+    creates: /swapfile
+  register: swap_file
+
+- name: Make the swap file readable by root only
+  ansible.builtin.file:
+    path: /swapfile
+    mode: "0600"
+
+- name: Format the swap file
+  ansible.builtin.command: mkswap /swapfile
+  when: swap_file.changed
+
+- name: Turn swap on
+  ansible.builtin.command: swapon /swapfile
+  when: ansible_swaptotal_mb == 0
+
+- name: Turn swap on after every boot
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: /swapfile none swap sw 0 0
+
+- name: Use swap only under memory pressure
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "10"
+    sysctl_file: /etc/sysctl.d/99-whisper-room.conf
+
+- name: Create the journald settings folder
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Cap the system log, so months of logs can't fill the disk
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/whisper-room.conf
+    mode: "0644"
+    content: |
+      [Journal]
+      SystemMaxUse=200M
+  notify: Restart journald
+
+- name: Create the account the relay runs as (no shell, no home, no sudo)
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    home: /nonexistent
+
+- name: Create the release folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ app_root }}"
+    - "{{ app_root }}/releases"
+
+- name: Create the relay's settings folder, readable by the relay only
+  ansible.builtin.file:
+    path: "{{ relay_env_file | dirname }}"
+    state: directory
+    owner: root
+    group: "{{ app_user }}"
+    mode: "0750"

@@ -1,0 +1,12 @@
+# Sets up the server, and keeps it that way: safe to run again at any time.
+# ./run.sh prod ansible site.yml           apply
+# ./run.sh prod ansible site.yml --check   show what would change
+- name: Set up the Whisper Room server
+  hosts: relay
+  become: true
+  roles:
+    - base
+    - firewall
+    - node
+    - caddy
+    - relay

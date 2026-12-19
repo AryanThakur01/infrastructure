@@ -1,0 +1,6 @@
+# On the very first run the relay isn't installed yet, so there is nothing to restart.
+- name: Restart the relay on the new Node
+  ansible.builtin.shell: |
+    if systemctl cat whisper-relay > /dev/null 2>&1; then
+      systemctl restart whisper-relay
+    fi

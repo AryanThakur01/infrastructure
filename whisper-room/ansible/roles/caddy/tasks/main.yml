@@ -1,0 +1,52 @@
+# Caddy: the only thing facing the internet. Serves the web app, proxies the relay, and gets
+# and renews both HTTPS certificates itself.
+
+- name: Create the apt keyrings folder
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Trust Caddy's signing key
+  ansible.builtin.get_url:
+    url: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
+    dest: /etc/apt/keyrings/caddy-stable.asc
+    mode: "0644"
+
+- name: Add Caddy's official repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/caddy-stable.asc] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main"
+    filename: caddy-stable
+    state: present
+
+- name: Install Caddy
+  ansible.builtin.apt:
+    name: caddy
+    state: present
+    update_cache: true
+
+# Each deploy replaces this with the headers from the web app's security-headers.ts; until the
+# first deploy it holds a safe minimum, so the Caddyfile always has something to import.
+- name: Put a placeholder for the web app's security headers
+  ansible.builtin.copy:
+    dest: "{{ caddy_headers_file }}"
+    force: false
+    mode: "0644"
+    content: |
+      header {
+      	X-Content-Type-Options "nosniff"
+      }
+
+- name: Write the Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    validate: caddy validate --adapter caddyfile --config %s
+  notify: Reload Caddy
+
+- name: Start Caddy now and on every boot
+  ansible.builtin.systemd:
+    name: caddy
+    state: started
+    enabled: true

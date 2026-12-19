@@ -1,0 +1,6 @@
+# Collections beyond ansible-core: ufw and timezone (community.general), sysctl (ansible.posix).
+collections:
+  - name: community.general
+    version: ">=9.0.0"
+  - name: ansible.posix
+    version: ">=1.5.0"
